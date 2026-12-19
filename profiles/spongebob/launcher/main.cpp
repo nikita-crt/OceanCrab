@@ -365,6 +365,7 @@ private:
     std::size_t clip_shown_{~std::size_t{0}};
     std::uint64_t opened_at_{};
     bool music_on_{true};
+    int music_volume_{80};  // percent, [Launcher] MusicVolume
     // The music to choose from (media.hpp), and the one picked.
     std::vector<MusicTrack> tracks_;
     std::size_t track_{};
@@ -731,6 +732,7 @@ SDL_Texture *Window::texture_of(const Image &image) {
 void Window::load_media() {
     if (!mixer_) mixer_ = std::make_unique<Mixer>();
     music_on_ = launcher_setting(where_, "Music", "true") != "false";
+    music_volume_ = std::clamp(std::atoi(launcher_setting(where_, "MusicVolume", "80").c_str()), 0, 100);
     movie_background_ = launcher_setting(where_, "MovieBackground", "true") != "false";
     if (media_loaded_ || media_job_.valid() || !fs::exists(psp_game())) return;
     media_job_ = std::async(std::launch::async, [this, folder = psp_game(), wanted = launcher_setting(where_, "MusicTrack")] {
@@ -782,7 +784,7 @@ void Window::media_frame() {
     if (mixer_ && mixer_->open()) {
         if (!music_.empty() && !mixer_->has_music()) mixer_->set_music(music_, music_plays());
         if (shuffle_ && !track_job_.valid() && mixer_->music_ended()) play_track(random_track());
-        mixer_->set_music_volume(music_on_ && movie_ == nullptr && !sounds_open_ && !sound_playing_ ? 0.8f : 0.f);
+        mixer_->set_music_volume(music_on_ && movie_ == nullptr && !sounds_open_ && !sound_playing_ ? static_cast<float>(music_volume_) / 100.f : 0.f);
     }
     background_movie_frame();
 }
@@ -900,7 +902,7 @@ void Window::music_controls() {
     const bool movies = media_available() && !movies_.empty();
     const float combo = (shuffle_ ? 290 : 210) * scale_;
     const float width = (movies ? box + ImGui::CalcTextSize("Movies").x + style.ItemSpacing.x : 0.f) + box +
-                        ImGui::CalcTextSize("Music").x + (tracks_.size() > 1u ? style.ItemSpacing.x + combo : 0.f);
+                        ImGui::CalcTextSize("Music").x + style.ItemSpacing.x + 90 * scale_ + (tracks_.size() > 1u ? style.ItemSpacing.x + combo : 0.f);
     ImGui::SameLine(ImGui::GetWindowWidth() - style.WindowPadding.x - width);
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {3 * scale_, 0.f});
     if (movies) {
@@ -910,6 +912,12 @@ void Window::music_controls() {
         ImGui::SameLine();
     }
     if (ImGui::Checkbox("Music", &music_on_)) set_launcher_setting(where_, "Music", music_on_ ? "true" : "false");
+    // How loud the music is (saved when the slider is let go).
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(90 * scale_);
+    ImGui::SliderInt("##music volume", &music_volume_, 0, 100, "Volume %d%%");
+    if (ImGui::IsItemDeactivatedAfterEdit()) set_launcher_setting(where_, "MusicVolume", std::to_string(music_volume_));
+    ImGui::SetItemTooltip("How loud the music is. Ctrl+click to type a number.");
     if (tracks_.size() > 1u) {
         ImGui::SameLine();
         ImGui::SetNextItemWidth(combo);
