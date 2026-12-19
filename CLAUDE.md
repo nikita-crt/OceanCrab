@@ -56,6 +56,10 @@ Probar sin tocar los datos del usuario: `OCEANCRAB_DATA=<carpeta>`, `AppRun --di
 FFmpeg (CMake `OCEANCRAB_FFMPEG=AUTO|ON|OFF`; los paquetes llevan uno mínimo de `packaging/ffmpeg/build.sh`). Probar:
 `OCEANCRAB_MOVIE=<bik>`, `OCEANCRAB_SHOT_MOVIES=1`, con `SDL_AUDIODRIVER=dummy`.
 **Visor de modelos** (`launcher/models.*`, botón Models): todos los `.msh` del disco; `OCEANCRAB_SHOT_MODEL=<nombre.msh>[,unnamed][,anim=<nombre>[@<s>]]`.
+Niveles: `OCEANCRAB_SHOT_LEVEL=<nivel>[@<corte>][,sky]`. **Cielo** (casilla Sky, apagada por defecto): el juego carga
+`skydome1.ent`…`skydome4.ent` del paquete del nivel (`CWWorld`, `0x088122D0`, nombre `skydomex.ent`) y se dibujan alrededor de
+la cámara (grupo 4); los niveles cortados nombran su domo en el `.mnf`; el del hub va en el escenario (texturas `skyd_*`, grupo 5,
+en su sitio). `OCEANCRAB_SHOT_SCALE=<1-3>` agranda la ventana en capturas.
 Animaciones (`launcher/animation.*`, `.ahf`/`.ang`, `docs/formats/models.md`); `animation.cpp` también entra al juego (lo usa `models.cpp`).
 *Export for Blender* (`launcher/export.*`) escribe `.glb` en `<datos>/exports`; `OCEANCRAB_SHOT_EXPORT=1` exporta lo que muestra
 `OCEANCRAB_SHOT_MODEL`/`_LEVEL`. **Museum** (botón junto a History; tarjetas a cada página). **Text** (`launcher/texts.*`): `strdb_<idioma>.pkg` (UTF-16, `@CLAVE<tab>texto`)

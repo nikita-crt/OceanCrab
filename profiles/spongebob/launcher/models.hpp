@@ -76,7 +76,7 @@ struct Model {
     struct Strip {
         std::uint32_t first, count;
         int texture;  // into textures, -1 = none
-        int group = 0;  // levels: 0 scenery, 1 objects, 2 enemies, 3 the stand, 4 sky
+        int group = 0;  // levels: 0 scenery, 1 objects, 2 enemies, 3 the stand, 4 sky (around the camera), 5 sky in the scenery
     };
     std::vector<Vertex> vertices;
     std::vector<Strip> strips;

@@ -534,7 +534,10 @@ std::optional<Model> ModelLibrary::load_level(const LevelEntry &level, std::stri
                                           ? model.texture_names[strip.texture]
                                           : std::string{};
             const auto texture = texture_index.find(name);
-            out.strips.push_back({base + strip.first, strip.count, texture != texture_index.end() ? texture->second : -1, group});
+            // Some skies are part of the scenery, standing in the world (the hub's, seen
+            // through the windows): their pictures are "skyd_*.rtf". Group 5, drawn in place.
+            const int strip_group = group == 0 && lower(name).starts_with("skyd_") ? 5 : group;
+            out.strips.push_back({base + strip.first, strip.count, texture != texture_index.end() ? texture->second : -1, strip_group});
         }
     };
     const float none[3]{0.f, 0.f, 0.f}, one[3]{1.f, 1.f, 1.f};
@@ -551,6 +554,30 @@ std::optional<Model> ModelLibrary::load_level(const LevelEntry &level, std::stri
         place(*piece, position, none, one, 0);
         ++out.pieces;
     }
+    // One entity of the level: its model where the entity stands.
+    const auto place_entity = [&](const std::string &name) {
+        const std::optional<std::string> entity = cache.file(level.entity_pkg, name);
+        if (!entity || entity->size() < 0xA4u) return;
+        float position[3]{}, rotation[3]{}, scale[3]{};
+        read(*entity, 8u, position), read(*entity, 0x14u, rotation), read(*entity, 0x20u, scale);
+        const std::string kind = field(*entity, 0x2Cu, 0x20u);
+        std::string file = field(*entity, 0x84u, 0x20u);
+        if (file.ends_with(".ahf")) file = file.substr(0u, file.size() - 4u) + ".msh";
+        if (!file.ends_with(".msh") || kind == "spawnpoint" || kind.starts_with("trigger")) return;
+        const Model *object = mesh(file, {level.entity_pkg, "lvlcmn.pkg", "common.pkg"});
+        if (object == nullptr) {
+            ++out.skipped;
+            return;
+        }
+        // The level's sky comes as an object too (skydome*.ent -> skydome*.msh): group 4.
+        if (name.starts_with("skydome") || file.starts_with("skydome") || kind.find("sky") != std::string::npos) {
+            place(*object, position, rotation, scale, 4);
+            return;
+        }
+        const bool enemy = kind.find("enemy") != std::string::npos || kind.find("boss") != std::string::npos;
+        place(*object, position, rotation, scale, enemy ? 2 : 1);
+        ++(enemy ? out.enemies : out.objects);
+    };
     if (!level.entity_pkg.empty())
         if (const std::optional<std::string> manifest = cache.file(level.entity_pkg, level.manifest)) {
             std::string line;
@@ -562,24 +589,18 @@ std::optional<Model> ModelLibrary::load_level(const LevelEntry &level, std::stri
                 }
                 const std::string name = lower(line);
                 line.clear();
-                if (!name.ends_with(".ent")) continue;
-                const std::optional<std::string> entity = cache.file(level.entity_pkg, name);
-                if (!entity || entity->size() < 0xA4u) continue;
-                float position[3]{}, rotation[3]{}, scale[3]{};
-                read(*entity, 8u, position), read(*entity, 0x14u, rotation), read(*entity, 0x20u, scale);
-                const std::string kind = field(*entity, 0x2Cu, 0x20u);
-                std::string file = field(*entity, 0x84u, 0x20u);
-                if (file.ends_with(".ahf")) file = file.substr(0u, file.size() - 4u) + ".msh";
-                if (!file.ends_with(".msh") || kind == "spawnpoint" || kind.starts_with("trigger")) continue;
-                const Model *object = mesh(file, {level.entity_pkg, "lvlcmn.pkg", "common.pkg"});
-                if (object == nullptr) {
-                    ++out.skipped;
-                    continue;
-                }
-                const bool enemy = kind.find("enemy") != std::string::npos || kind.find("boss") != std::string::npos;
-                place(*object, position, rotation, scale, enemy ? 2 : 1);
-                ++(enemy ? out.enemies : out.objects);
+                if (name.ends_with(".ent")) place_entity(name);
             }
+        }
+    // The sky, as the game finds it (CWWorld, 0x088122D0): it looks for "skydome1.ent" to
+    // "skydome4.ent" in the level's packages and puts up each one there as a layer of sky.
+    // Levels whose manifest already names a dome (the cut ones) keep that one.
+    const bool sky_named = std::any_of(out.strips.begin(), out.strips.end(), [](const Model::Strip &strip) { return strip.group == 4; });
+    if (!level.entity_pkg.empty() && !sky_named)
+        for (int layer = 1; layer <= 4; ++layer) {  // the game stops at the first one missing
+            const std::string name = "skydome" + std::to_string(layer) + ".ent";
+            if (!cache.file(level.entity_pkg, name)) break;
+            place_entity(name);
         }
     if (out.vertices.empty()) {
         error = "nothing in this scene could be drawn";
@@ -722,20 +743,50 @@ void render_model(const Model &model, const ModelView &view, int width, int heig
         std::uint32_t colour;
         bool ok;
     };
-    std::vector<Projected> points(vertices.size());
-    for (std::size_t i = 0u; i < vertices.size(); ++i) {
-        const Model::Vertex &v = vertices[i];
-        float x = v.x - centre[0], y = v.y - centre[1], z = v.z - centre[2];
-        const float x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
-        const float y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
-        const float px = x1 - view.pan[0] * radius, py = y2 - view.pan[1] * radius, pz = distance - z2;
-        Projected &p = points[i];
-        p.ok = pz > radius * 0.02f;
-        p.z = pz;
-        p.x = width * 0.5f + px / pz * focal;
-        p.y = height * 0.5f - py / pz * focal;
-        p.u = v.u, p.v = v.v, p.colour = v.colour;
+    // A level's sky (group 4), when shown, is drawn first as the background: around
+    // the camera and turning with it, as in the game, instead of as a dome seen from outside.
+    const bool sky_background = view.stand && ((view.hidden >> 4) & 1u) == 0u;
+    float sky_centre[3]{}, sky_radius = 1.f;
+    if (sky_background) {
+        float low[3]{1e30f, 1e30f, 1e30f}, high[3]{-1e30f, -1e30f, -1e30f};
+        for (const Model::Strip &strip : model.strips)
+            if (strip.group == 4)
+                for (std::uint32_t k = strip.first; k < strip.first + strip.count && k < vertices.size(); ++k) {
+                    const float q[3]{vertices[k].x, vertices[k].y, vertices[k].z};
+                    for (int a = 0; a < 3; ++a) low[a] = std::min(low[a], q[a]), high[a] = std::max(high[a], q[a]);
+                }
+        for (int a = 0; a < 3; ++a) {
+            sky_centre[a] = (low[a] + high[a]) * 0.5f;
+            sky_radius = std::max(sky_radius, (high[a] - low[a]) * 0.5f);
+        }
+        sky_centre[1] = low[1] + (high[1] - low[1]) * 0.3f;  // the camera stands low in the dome, near the ground
     }
+    // The viewer usually looks down on the level, where a dome has no sky: the sky
+    // turns all the way with the camera but tilts only a little, staying behind the level.
+    const float sky_pitch = view.pitch * 0.25f;
+    const float sky_cp = std::cos(sky_pitch), sky_sp = std::sin(sky_pitch);
+    // Where each vertex lands on the screen: seen by the orbiting camera, or (sky) from the dome's middle.
+    const auto project = [&](bool sky) {
+        std::vector<Projected> points(vertices.size());
+        for (std::size_t i = 0u; i < vertices.size(); ++i) {
+            const Model::Vertex &v = vertices[i];
+            float x = v.x - centre[0], y = v.y - centre[1], z = v.z - centre[2];
+            if (sky) x = (v.x - sky_centre[0]) / sky_radius, y = (v.y - sky_centre[1]) / sky_radius, z = (v.z - sky_centre[2]) / sky_radius;
+            const float x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
+            const float tilt_c = sky ? sky_cp : cp, tilt_s = sky ? sky_sp : sp;
+            const float y2 = y * tilt_c - z1 * tilt_s, z2 = y * tilt_s + z1 * tilt_c;
+            const float px = sky ? x1 : x1 - view.pan[0] * radius, py = sky ? y2 : y2 - view.pan[1] * radius;
+            const float pz = sky ? -z2 : distance - z2;
+            Projected &p = points[i];
+            p.ok = sky ? pz > 0.01f : pz > radius * 0.02f;
+            p.z = pz;
+            const float f = sky ? focal * 0.55f : focal;  // the sky with a wider lens, so more of it shows
+            p.x = width * 0.5f + px / pz * f;
+            p.y = height * 0.5f - py / pz * f;
+            p.u = v.u, p.v = v.v, p.colour = v.colour;
+        }
+        return points;
+    };
     const auto plot_line = [&](const Projected &a, const Projected &b) {
         const int steps = static_cast<int>(std::max(std::fabs(b.x - a.x), std::fabs(b.y - a.y))) + 1;
         if (steps > 4 * (width + height)) return;
@@ -747,8 +798,11 @@ void render_model(const Model &model, const ModelView &view, int width, int heig
             p[0] = 255, p[1] = 220, p[2] = 90;
         }
     };
+    // Draws the strips of one pass: the sky (only group 4) or the rest.
+    const auto draw = [&](const std::vector<Projected> &points, bool sky_pass) {
     for (const Model::Strip &strip : model.strips) {
         if (((view.hidden >> strip.group) & 1u) != 0u) continue;
+        if (sky_background && (strip.group == 4) != sky_pass) continue;
         const ModelTexture *texture = view.textured && strip.texture >= 0 && strip.texture < static_cast<int>(model.textures.size())
                                           ? &model.textures[strip.texture]
                                           : nullptr;
@@ -757,13 +811,13 @@ void render_model(const Model &model, const ModelView &view, int width, int heig
             const Projected &a = points[i0], &b = points[i1], &c = points[i2];
             if (!a.ok || !b.ok || !c.ok) continue;
             const Model::Vertex &va = vertices[i0], &vb = vertices[i1], &vc = vertices[i2];
-            if (strip.group != 3 && std::max({va.y, vb.y, vc.y}) > cut) continue;  // the cut-away
+            if (!sky_pass && strip.group != 3 && std::max({va.y, vb.y, vc.y}) > cut) continue;  // the cut-away
             if ((va.x == vb.x && va.y == vb.y && va.z == vb.z) || (vb.x == vc.x && vb.y == vc.y && vb.z == vc.z) ||
                 (va.x == vc.x && va.y == vc.y && va.z == vc.z))
                 continue;  // the strips' joins
             // Light: the face's normal (model space, rotated like the camera) against the view.
             float shade = 1.f;
-            if (view.lighting) {
+            if (view.lighting && !sky_pass) {
                 const float e1[3]{vb.x - va.x, vb.y - va.y, vb.z - va.z}, e2[3]{vc.x - va.x, vc.y - va.y, vc.z - va.z};
                 float n[3]{e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]};
                 const float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
@@ -823,6 +877,12 @@ void render_model(const Model &model, const ModelView &view, int width, int heig
             if (view.wireframe) plot_line(a, b), plot_line(b, c), plot_line(c, a);
         }
     }
+    };
+    if (sky_background) {
+        draw(project(true), true);
+        std::fill(depth.begin(), depth.end(), 1e30f);  // the level goes in front of all of the sky
+    }
+    draw(project(false), false);
 }
 
 }  // namespace oceancrab

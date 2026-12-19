@@ -40,6 +40,9 @@
 
 namespace {
 
+// The level viewer's sky (models.hpp): group 4 around the camera, group 5 standing in the scenery.
+constexpr unsigned kSkyGroups = 1u << 4 | 1u << 5;
+
 namespace fs = std::filesystem;
 using namespace oceancrab;
 
@@ -433,6 +436,7 @@ bool Window::open() {
     SDL_Rect screen{0, 0, 1280, 800};
     SDL_GetDisplayUsableBounds(0, &screen);
     scale_ = std::max(1.f, std::min(static_cast<float>(screen.h) / 900.f, 2.5f));
+    if (const char *shot_scale = std::getenv("OCEANCRAB_SHOT_SCALE")) scale_ = std::clamp(std::strtof(shot_scale, nullptr), 1.f, 3.f);  // tests
     window_ = SDL_CreateWindow("Ocean Crab", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                static_cast<int>(900 * scale_), static_cast<int>(500 * scale_), SDL_WINDOW_RESIZABLE);
     if (window_ != nullptr) renderer_ = SDL_CreateRenderer(window_, -1, SDL_RENDERER_PRESENTVSYNC);
@@ -2971,7 +2975,7 @@ void Window::levels_tab() {
         level_ = std::move(result.model);
         level_error_ = result.error;
         level_view_ = ModelView{};
-        level_view_.pitch = 0.75f, level_view_.zoom = 1.25f, level_view_.stand = true, level_view_.hidden = 1u << 4;
+        level_view_.pitch = 0.75f, level_view_.zoom = 1.25f, level_view_.stand = true, level_view_.hidden = kSkyGroups;
         level_view_.textured = level_textured_, level_view_.lighting = level_lighting_;
         model_dirty_ = true;
     }
@@ -3017,7 +3021,21 @@ void Window::levels_tab() {
         group("Scenery", 0);
         group("Objects", 1);
         group("Enemies", 2);
-        group("Sky", 4);
+        // The sky the level came with: drawn behind it, around the camera, as in the game.
+        // Some levels have none on the disc (the cut ones lost theirs): then it cannot be ticked.
+        const bool has_sky = std::any_of(level_->strips.begin(), level_->strips.end(),
+                                         [](const Model::Strip &strip) { return strip.group == 4 || strip.group == 5; });
+        ImGui::BeginDisabled(!has_sky);
+        bool sky_shown = (level_view_.hidden & kSkyGroups) == 0u;
+        if (ImGui::Checkbox("Sky", &sky_shown)) {
+            level_view_.hidden = sky_shown ? level_view_.hidden & ~kSkyGroups : level_view_.hidden | kSkyGroups;
+            changed = true;
+        }
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayNormal))
+            ImGui::SetTooltip(has_sky ? "The sky this level came with, behind it as in the game."
+                                      : "This level has no sky on the disc.");
+        ImGui::SameLine();
         group("Stand", 3);
         ImGui::NewLine();
         changed |= ImGui::Checkbox("Textures", &level_view_.textured);
@@ -3326,13 +3344,14 @@ int Window::run() {
         ImGui::NewFrame();
         if (shot_level != nullptr && models_ != nullptr && models_->ready() && !shot_level_asked) {
             shot_level_asked = true;
-            const std::string wanted(shot_level, std::strcspn(shot_level, "@"));
+            const std::string wanted(shot_level, std::strcspn(shot_level, "@,"));
             for (const LevelEntry &level : models_->levels())
                 if (level.name == wanted) show_level(level);
         }
         if (shot_level != nullptr && level_ && !shot_level_cut) {
             shot_level_cut = true;
             if (const char *at = std::strchr(shot_level, '@')) level_view_.cut = std::strtof(at + 1, nullptr);
+            if (std::strstr(shot_level, ",sky") != nullptr) level_view_.hidden &= ~kSkyGroups;  // with its sky
             model_dirty_ = true;
         }
         if (shot_model != nullptr && models_ != nullptr && models_->ready() && model_name_.empty()) {
