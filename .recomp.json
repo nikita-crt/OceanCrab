@@ -20,11 +20,11 @@
   "approach": "Static recompilation (AOT) of the Allegrex MIPS code to C++, HLE runtime, Vulkan renderer",
   "started": "2026-09-28",
   "maintainers": [
-    {"name": "santiagoarce-rgb", "link": "https://github.com/santiagoarce-rgb"}
+    {"name": "nikita-crt", "link": "https://github.com/nikita-crt"}
   ],
   "links": [
-    {"label": "Releases", "url": "https://github.com/santiagoarce-rgb/OceanCrab/releases/latest"},
-    {"label": "Changelog", "url": "https://github.com/santiagoarce-rgb/OceanCrab/blob/main/CHANGELOG.md"}
+    {"label": "Releases", "url": "https://github.com/nikita-crt/OceanCrab/releases/latest"},
+    {"label": "Changelog", "url": "https://github.com/nikita-crt/OceanCrab/blob/main/CHANGELOG.md"}
   ],
   "help": [
     "Reverse engineering: naming functions and structures in Ghidra",

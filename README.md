@@ -5,7 +5,7 @@
 **SpongeBob's Truth or Square** (PSP · `ULUS-10478`), running natively on PC.<br>
 The game's MIPS code is translated to C++ ahead of time and compiled for your CPU. No emulator, no JIT.
 
-[![CI](https://github.com/santiagoarce-rgb/OceanCrab/actions/workflows/ci.yml/badge.svg)](https://github.com/santiagoarce-rgb/OceanCrab/actions/workflows/ci.yml)
+[![CI](https://github.com/nikita-crt/OceanCrab/actions/workflows/ci.yml/badge.svg)](https://github.com/nikita-crt/OceanCrab/actions/workflows/ci.yml)
 ![Version](https://img.shields.io/badge/version-0.80.2-blue)
 ![Status](https://img.shields.io/badge/status-completable-brightgreen)
 ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows-informational)
@@ -21,7 +21,7 @@ The game's MIPS code is translated to C++ ahead of time and compiled for your CP
 
 ## Download
 
-Get it from the [**latest release**](https://github.com/santiagoarce-rgb/OceanCrab/releases/latest): `OceanCrab-Setup.exe` for Windows, `OceanCrab-x86_64.AppImage` for Linux. You need your own copy of the game (an `.iso` of the USA version and its [decrypted EBOOT](#getting-the-decrypted-eboot)); the launcher guides you and compiles it once for your computer (a few minutes on a recent desktop, under an hour on a 2-core laptop). *Check for updates* in the launcher installs new versions; they keep what is already compiled and only rebuild what changed. To build from source instead, see [Getting started](#getting-started).
+Get it from the [**latest release**](https://github.com/nikita-crt/OceanCrab/releases/latest): `OceanCrab-Setup.exe` for Windows, `OceanCrab-x86_64.AppImage` for Linux. You need your own copy of the game (an `.iso` of the USA version and its [decrypted EBOOT](#getting-the-decrypted-eboot)); the launcher guides you and compiles it once for your computer (a few minutes on a recent desktop, under an hour on a 2-core laptop). *Check for updates* in the launcher installs new versions; they keep what is already compiled and only rebuild what changed. To build from source instead, see [Getting started](#getting-started).
 
 On Linux, make the AppImage executable first (`chmod +x OceanCrab-x86_64.AppImage`). If dropping the files on the launcher does nothing (some desktops, such as niri, do not pass dropped files on), give them from a terminal; the launcher's window moves on by itself:
 
@@ -300,7 +300,7 @@ profiles/spongebob/original/
 ### 2. Build the tools
 
 ```bash
-git clone https://github.com/santiagoarce-rgb/OceanCrab.git
+git clone https://github.com/nikita-crt/OceanCrab.git
 cd OceanCrab
 cmake -S . -B out/crab -G Ninja -DCMAKE_BUILD_TYPE=Release -DPSPRECOMP_PROFILE=spongebob -DPSPRECOMP_NATIVE_CPU=ON
 cmake --build out/crab -j"$(nproc)"
