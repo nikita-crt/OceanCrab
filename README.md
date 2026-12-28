@@ -12,6 +12,7 @@ The game's MIPS code is translated to C++ ahead of time and compiled for your CP
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white)
 ![Vulkan](https://img.shields.io/badge/graphics-Vulkan-AC162C?logo=vulkan&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Crab Recomps](https://img.shields.io/badge/Crab%20Recomps-PSP-e8453c)](https://github.com/topics/crab-recomps)
 
 [Screenshots](#screenshots) · [Lost levels](#lost-levels) · [Status](#status) · [Enhancements](#enhancements) · [Co-op](#co-op) · [How it works](#how-it-works) · [Getting started](#getting-started) · [Controls](#controls) · [Roadmap](#roadmap) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
@@ -396,6 +397,15 @@ General-purpose fixes to the framework are intended to go back upstream to PSPRe
 Ocean Crab does **not** include any copyrighted game code, assets, ISOs or executables, and it contains no decryption code. You must own the game and prepare its files yourself. The generated AOT corpus is derived from your own executable and is never distributed.
 
 *SpongeBob SquarePants* and all related properties are trademarks of their respective owners. This is an unofficial fan project made for preservation and education. It is not affiliated with or endorsed by the rights holders.
+
+## Crab Recomps
+
+Ocean Crab is the first project in **[Crab Recomps](https://github.com/topics/crab-recomps)**, a family of static PSP recompilations built on the same runtime:
+
+- **Ocean Crab** — *SpongeBob's Truth or Square* (this repo)
+- **[Cyborg Kitty](https://github.com/nikita-crt/CyborgKitty)** — *Rengoku II: The Stairway to H.E.A.V.E.N.*
+- **[Spooky Cerberus](https://github.com/nikita-crt/SpookyCerberus)** — *LEGO Harry Potter: Years 1-4*
+- **[Gay Unicorn](https://github.com/nikita-crt/GayUnicorn)** — *Peggle*
 
 ## Credits
 
